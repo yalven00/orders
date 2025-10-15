@@ -93,4 +93,25 @@ class ManticoreSearchService
             ]);
         }
     }
+
+    public function initializeIndex(): void
+    {
+        try {
+            $sql = "CREATE TABLE IF NOT EXISTS {$this->index} (
+                id BIGINT,
+                article TEXT,
+                factory_name TEXT,
+                collection_name TEXT,
+                customer_name TEXT,
+                status TEXT,
+                ordered_at TIMESTAMP
+            ) html_strip='1' morphology='stem_en, stem_ru' min_word_len='2'";
+
+            $this->manticoreConnection->executeStatement($sql);
+        } catch (\Exception $e) {
+            $this->logger->error('Failed to initialize Manticore index', [
+                'error' => $e->getMessage()
+            ]);
+        }
+    }
 }

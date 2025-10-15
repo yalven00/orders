@@ -1,0 +1,65 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: symfony_tile_app
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - ./:/var/www/html
+      - ./docker/php/php.ini:/usr/local/etc/php/php.ini
+    networks:
+      - symfony-network
+    depends_on:
+      - database
+      - manticore
+
+  webserver:
+    image: nginx:alpine
+    container_name: symfony_tile_webserver
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:80"
+    volumes:
+      - ./:/var/www/html
+      - ./docker/nginx/conf.d/:/etc/nginx/conf.d/
+    networks:
+      - symfony-network
+    depends_on:
+      - app
+
+  database:
+    image: mysql:8.0
+    container_name: symfony_tile_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DATABASE_NAME:-tile_expert}
+      MYSQL_ROOT_PASSWORD: ${DATABASE_PASSWORD:-password}
+      MYSQL_PASSWORD: ${DATABASE_PASSWORD:-password}
+      MYSQL_USER: ${DATABASE_USER:-symfony}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/improved_dump.sql:/docker-entrypoint-initdb.d/improved_dump.sql
+    networks:
+      - symfony-network
+
+  manticore:
+    image: manticoresearch/manticore:latest
+    container_name: symfony_tile_manticore
+    restart: unless-stopped
+    ports:
+      - "9306:9306"
+    volumes:
+      - manticore_data:/var/lib/manticore
+      - ./docker/manticore/manticore.conf:/etc/manticoresearch/manticore.conf
+    networks:
+      - symfony-network
+
+volumes:
+  mysql_data:
+  manticore_data:
+
+networks:
+  symfony-network:
+    driver: bridge
