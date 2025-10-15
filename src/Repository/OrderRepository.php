@@ -16,70 +16,61 @@ class OrderRepository extends ServiceEntityRepository
         parent::__construct($registry, Order::class);
     }
 
-    public function getOrderStatistics(string $groupBy, int $limit, int $offset): array
+    public function findOrdersGroupedByPeriod(string $groupBy, int $page, int $perPage): array
     {
+        $offset = ($page - 1) * $perPage;
+
         $format = match($groupBy) {
-            'day' => '%Y-%m-%d',
-            'month' => '%Y-%m',
             'year' => '%Y',
+            'month' => '%Y-%m',
+            'day' => '%Y-%m-%d',
             default => '%Y-%m'
         };
 
-        $query = $this->createQueryBuilder('o')
-            ->select("DATE_FORMAT(o.createdAt, '$format') as period, COUNT(o.id) as count")
-            ->groupBy('period')
-            ->orderBy('period', 'DESC')
-            ->setMaxResults($limit)
-            ->setFirstResult($offset)
-            ->getQuery();
+        $conn = $this->getEntityManager()->getConnection();
 
-        return $query->getResult();
-    }
+        // Get total count
+        $totalCountSql = "SELECT COUNT(DISTINCT DATE_FORMAT(o.ordered_at, ?)) as total 
+                         FROM orders o";
+        $totalCount = $conn->fetchOne($totalCountSql, [$format]);
 
-    public function getStatisticsCount(string $groupBy): int
-    {
-        $format = match($groupBy) {
-            'day' => '%Y-%m-%d',
-            'month' => '%Y-%m',
-            'year' => '%Y',
-            default => '%Y-%m'
-        };
+        // Get grouped data
+        $sql = "SELECT 
+                    DATE_FORMAT(o.ordered_at, ?) as period,
+                    COUNT(o.id) as count
+                FROM orders o
+                GROUP BY period
+                ORDER BY period DESC
+                LIMIT ? OFFSET ?";
 
-        $query = $this->createQueryBuilder('o')
-            ->select("COUNT(DISTINCT DATE_FORMAT(o.createdAt, '$format'))")
-            ->getQuery();
-
-        return (int) $query->getSingleScalarResult();
-    }
-
-    public function search(string $query, int $page, int $limit): array
-    {
-        // For Manticore integration, you would use Manticore's PHP client
-        // This is a simplified version using MySQL full-text search
-        
-        $offset = ($page - 1) * $limit;
-
-        $qb = $this->createQueryBuilder('o')
-            ->where('MATCH_AGAINST(o.customerName, o.customerEmail, :query) > 0')
-            ->setParameter('query', $query)
-            ->setFirstResult($offset)
-            ->setMaxResults($limit);
+        $data = $conn->fetchAllAssociative($sql, [
+            $format,
+            $perPage,
+            $offset
+        ]);
 
         return [
-            'results' => $qb->getQuery()->getResult(),
-            'total' => $this->countSearchResults($query),
-            'page' => $page,
-            'limit' => $limit
+            'data' => $data,
+            'total_count' => (int) $totalCount,
+            'total_pages' => ceil($totalCount / $perPage),
         ];
     }
 
-    private function countSearchResults(string $query): int
+    public function save(Order $entity, bool $flush = false): void
     {
-        $qb = $this->createQueryBuilder('o')
-            ->select('COUNT(o.id)')
-            ->where('MATCH_AGAINST(o.customerName, o.customerEmail, :query) > 0')
-            ->setParameter('query', $query);
+        $this->getEntityManager()->persist($entity);
 
-        return (int) $qb->getQuery()->getSingleScalarResult();
+        if ($flush) {
+            $this->getEntityManager()->flush();
+        }
+    }
+
+    public function remove(Order $entity, bool $flush = false): void
+    {
+        $this->getEntityManager()->remove($entity);
+
+        if ($flush) {
+            $this->getEntityManager()->flush();
+        }
     }
 }
