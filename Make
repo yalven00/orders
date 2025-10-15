@@ -1,0 +1,38 @@
+.PHONY: build up down restart migrate test clean init-manticore
+
+build:
+	docker-compose build
+
+up:
+	docker-compose up -d
+
+down:
+	docker-compose down
+
+restart:
+	docker-compose restart
+
+migrate:
+	docker-compose exec app php bin/console doctrine:migrations:migrate -n
+
+test:
+	docker-compose exec app php bin/phpunit
+
+logs:
+	docker-compose logs -f
+
+bash:
+	docker-compose exec app bash
+
+manticore-bash:
+	docker-compose exec manticore bash
+
+init-manticore:
+	docker-compose exec app php bin/console app:initialize-manticore
+
+setup: build up migrate init-manticore
+	docker-compose exec app php bin/console doctrine:fixtures:load -n
+
+clean:
+	docker-compose down -v
+	docker system prune -f

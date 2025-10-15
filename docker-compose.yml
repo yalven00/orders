@@ -8,7 +8,9 @@ services:
     working_dir: /var/www/html
     volumes:
       - ./:/var/www/html
-      - ./docker/php/php.ini:/usr/local/etc/php/php.ini
+    environment:
+      - DATABASE_URL=mysql://symfony:password@database:3306/tile_expert?serverVersion=8.0&charset=utf8mb4
+      - MANTICORE_URL=mysql://manticore:9306/?serverVersion=5.7
     networks:
       - symfony-network
     depends_on:
@@ -34,13 +36,12 @@ services:
     container_name: symfony_tile_mysql
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: ${DATABASE_NAME:-tile_expert}
-      MYSQL_ROOT_PASSWORD: ${DATABASE_PASSWORD:-password}
-      MYSQL_PASSWORD: ${DATABASE_PASSWORD:-password}
-      MYSQL_USER: ${DATABASE_USER:-symfony}
+      MYSQL_DATABASE: tile_expert
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_PASSWORD: password
+      MYSQL_USER: symfony
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./database/improved_dump.sql:/docker-entrypoint-initdb.d/improved_dump.sql
     networks:
       - symfony-network
 
